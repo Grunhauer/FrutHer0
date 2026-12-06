@@ -1,0 +1,30 @@
+<RCC>
+  <qresource prefix="Leds">
+    <file>led-green-off.png</file>
+    <file>led-green-on.png</file>
+    <file>led-red-off.png</file>
+    <file>led-red-on.png</file>
+    <file>led-square-blue-on.png</file>
+    <file>led-square-green-on.png</file>
+    <file>led-square-grey-on.png</file>
+    <file>led-square-red-on.png</file>
+    <file>led-square-yellow-on.png</file>
+  </qresource>
+  <qresource prefix="Logo">
+    <file>logo_santacruz.png</file>
+    <file>NetFruit_logoB.png</file>
+  </qresource>
+  <qresource prefix="Fruits">
+    <file>limon.png</file>
+    <file>mandarina.png</file>
+    <file>naranja.png</file>
+    <file>palta.png</file>
+    <file>pomelo.png</file>
+  </qresource>
+  <qresource prefix="Icon">
+    <file>keyboard.png</file>
+    <file>icon_limon.jpg</file>
+    <file>power.png</file>
+    <file>Kreto.png</file>
+  </qresource>
+</RCC>
