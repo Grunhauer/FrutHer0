@@ -4,7 +4,7 @@
 # Info: GUI + Arduneitor + Workflow + DB
 # Author: Juan H. Mañas Méndez
 # Email: grunhauer@hotmail.es
-# Date: March 2024
+# Date: March 2025
 # Version: v1
 # *******************************************************************
 #       GENERAL-PURPOSE LIBRARIES
