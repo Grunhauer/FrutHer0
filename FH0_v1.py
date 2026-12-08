@@ -163,6 +163,7 @@ class seemon(QDialog):
             self.pixel2mm = (int(self.cam_list[6]) / int(self.cam_list[7]))  # mm/pixel
             # DB GLOBAL VARS
             self.db_local = self.confg_list[5]  # DB_LOCAL name
+            nwDB.fun_set_db_conn(self.confg_list[24], self.confg_list[25])  # DB host and user
             self.db_password = 'Gomex2018_2024'  # DB_LOCAL password
             # BARCODE GLOBAL VARS
             self.barcodevent = self.confg_list[6]  # id Barcode Event
@@ -686,7 +687,9 @@ class seemon(QDialog):
         self.STMA_id = None
         dni, password = jrT.fun_codifyUser(self.textUsuario.text(), self.textContrasena.text())
         self.STMA_id = nwDB.fun_check_worker(dni, password, self.db_local, self.db_password)
-        if self.STMA_id:
+        if self.STMA_id == -1:  # DB read failure
+            jrT.fun_popMessage('CRITICAL FAILURE', "ERROR - Unable to read the database", 3)
+        elif self.STMA_id != []:
             rol = str(self.STMA_id[0][4])
             if rol == (self.role[1][0]):  # Supervisor 2th
                 self.fun_showhide_tabs([6, 5, 4, 3, 2, 1, 0], 0, 0, [])  # We hide the tabs
@@ -1832,6 +1835,8 @@ class seemon(QDialog):
 
     def fun_game(self, search_dni, cur_date):  # Function GAME
         log = nwDB.fun_workers_today(cur_date, self.db_local, self.db_password)
+        if log == -1:  # DB read failure
+            return
         TRY = 12  # pos
         KGS = 10
         DNI = 7
