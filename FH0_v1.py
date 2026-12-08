@@ -164,7 +164,7 @@ class seemon(QDialog):
             # DB GLOBAL VARS
             self.db_local = self.confg_list[5]  # DB_LOCAL name
             nwDB.fun_set_db_conn(self.confg_list[24], self.confg_list[25])  # DB host and user
-            self.db_password = 'Gomex2018_2024'  # DB_LOCAL password
+            self.db_password = str(self.confg_list[26])  # DB_LOCAL password (setup.csv, row DBPass)
             # BARCODE GLOBAL VARS
             self.barcodevent = self.confg_list[6]  # id Barcode Event
             self.barcode = ''
