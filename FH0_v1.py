@@ -104,7 +104,7 @@ class seemon(QDialog):
         # _____________________________________________________________#
         self.ok_mcu = False  # Block Barcode reader until MCU Thread emit first
         self.mcu_block_flag = 0  # Block MCU update vars until full read is done
-        self.num_param_mcu = int(self.mcu_list[3])  # 24
+        self.num_param_mcu = int(self.mcu_list[3])  # 17
         self.mcu_vars = []
         # Serial Comm Thread with Micro Controller Unit
         if os.path.exists(self.mcu_list[1]):
@@ -1326,26 +1326,29 @@ class seemon(QDialog):
     def capture_serial_param(self, mcu_params):
         """
         [0]stath, [1]BV_STAT, [2]LATITUD, [3]LONGITUD, [4]V_BATT, 
-        [5]I_BATT, [6]Weight, [7]calL1, [8]rawL1, [9]calR1, 
-        [10]rawR1, [11]calL2, [12]rawL2, [13]calR2, [14]rawR2,
-        [15]TARE, [16]RTC, [17]Date, [18]Hour, [19]BME, [20]Temp, 
-        [21]Humidity, [22]Pressure, [23]Altitud
+        [5]I_BATT, [6]Weight, [7]calL1, [8]rawL1, [9]calR1,
+        [10]Date, [11]Hour, [12]RTC, [13]Temp, [14]Humidity,
+        [15]Pressure, [16]Altitud
         """
         if self.mcu_block_flag == 0:
             self.mcu_vars = mcu_params
-            if ((len(self.mcu_vars) == self.num_param_mcu) and 
-                (self.mcu_vars != ([0] * self.num_param_mcu))):
+            if ((len(self.mcu_vars) == self.num_param_mcu) and
+                    any(str(value).strip() not in ('', '0', '0.0', '0.00')
+                        for value in self.mcu_vars)):
                 self.mcu_block_flag = 1
-                self.fun_control(self.mcu_vars)
+                try:
+                    self.fun_control(self.mcu_vars)
+                finally:
+                    self.mcu_block_flag = 0  # NEW CAPTURE MCU PARAMETERS
         
     def fun_control(self, mcu_vars):
-        if mcu_vars[0] == 0:
-            if mcu_vars[16] == '0':  # RTC it's OK
+        if int(float(mcu_vars[0])) == 0:
+            if mcu_vars[12] == '0':  # RTC it's OK
                 if self.spinner_first_init:
                     self.spinner_stop()
                     self.spinner_first_init = False
-                YMD = mcu_vars[17].split('/')  #
-                hms = mcu_vars[18].split(':')  #
+                YMD = mcu_vars[10].split('/')  #
+                hms = mcu_vars[11].split(':')  #
                 self.rtc_date.setDate(int(YMD[0]), int(YMD[1]), int(YMD[2]))
                 self.rtc_time.setHMS(int(hms[0]), int(hms[1]), int(hms[2]))
                 self.rtc_datetime.setDate(self.rtc_date)
@@ -1359,8 +1362,8 @@ class seemon(QDialog):
                                         "ERROR - Real Time Clock", 3)
                     self.flaGUI_error = 1
  
-            self.tare_flag = int(mcu_vars[11][0])
-            self.bv_stat = int(mcu_vars[1])
+            self.tare_flag = 0  # No TARE field in 17 fields frame
+            self.bv_stat = int(float(mcu_vars[1]))
             """if self.tray_logicNC == 1:  # Inductive NC
                 if (self.bv_stat == 1):
                     self.fun_b_set_onoff(self.b_induct, True)  # Update button/icon
@@ -1389,7 +1392,7 @@ class seemon(QDialog):
             self.tray_weight = max(value, 0.0)  #  Kgs always positive
             self.box_cur_peso.setText(str(self.tray_weight))  # Update Tray Weight
             self.box_cur_peso2.setText(str(self.tray_weight))  #
-            if mcu_vars[6] == '0.00':
+            if float(mcu_vars[6]) == 0.0:
                 self.fun_b_set_onoff(self.b_tare_tray_1,False)  # Reset Button Tare from BIN
                 self.b_tare_tray_1.setText(self.langGUI['#BIN'][16])
                 self.fun_b_set_onoff(self.bc_tare_tray_2, False)  # Button Tare from SETUP
@@ -1426,22 +1429,19 @@ class seemon(QDialog):
             if self.mainTab.currentIndex() != 4:  # Update only hide tab
                 self.sb_L1pcal.setValue(float(mcu_vars[7]))
                 self.sb_R1pcal.setValue(float(mcu_vars[9]))
-                self.sb_L2pcal.setValue(float(mcu_vars[11]))
-                self.sb_R2pcal.setValue(float(mcu_vars[13]))
             self.lcon_rawL1.setText(mcu_vars[8])
-            self.lcon_rawR1.setText(mcu_vars[10])
-            self.lcon_rawL2.setText(mcu_vars[12])
-            self.lcon_rawR2.setText(mcu_vars[14])
-            self.ext_temp.setText(mcu_vars[20])
-            self.ext_hum.setText(str(abs(float(mcu_vars[21]))))
-            self.ext_press.setText(mcu_vars[22])
-            altitud = min(abs(float(mcu_vars[23])),9999.99)
+            self.lcon_rawR1.setText('0')  # Not in 17 fields frame
+            self.lcon_rawL2.setText('0')  # Not in 17 fields frame
+            self.lcon_rawR2.setText('0')  # Not in 17 fields frame
+            self.ext_temp.setText(mcu_vars[13])
+            self.ext_hum.setText(str(abs(float(mcu_vars[14]))))
+            self.ext_press.setText(mcu_vars[15])
+            altitud = min(abs(float(mcu_vars[16])),9999.99)
             self.ext_alt.setText(str(altitud))
             self.ok_mcu = True
-        elif((mcu_vars[0] == 1) and (self.flaGUI_error == 0)):  # MCU Failure
+        elif((int(float(mcu_vars[0])) == 1) and (self.flaGUI_error == 0)):  # MCU Failure
             jrT.fun_popMessage('CRITICAL FAILURE', "ERROR - PLC", 3)
             self.flaGUI_error = 1
-        self.mcu_block_flag = 0  # NEW CAPTURE MCU PARAMETERS
 
     # Function to Capture Code from Barcode Reader
     def capture_barcode(self, barc_params):

@@ -110,40 +110,42 @@ class SeriComm(QThread):
         return bytes(line)
 
     def run(self):
-        try:
-            self.ser = serial.Serial(self.serial_dev, self.serial_baud)
-        except Exception:
-            trace = traceback.format_exc()
-            jrT.fun_logexception(trace)
-            self.seri_paramth[0] = 1
         while self.exit_sericomth == 0 :
-            fields = []
             try:
-                if os.path.exists(self.serial_dev):
-                    self.ser = serial.Serial(self.serial_dev, 
-                                        self.serial_baud, timeout=None)
-                else:
-                    self.seri_paramth[0] = 1  # Threath status ERROR
+                if self.ser is None or not self.ser.is_open:  # OPEN JUST ONCE
+                    self.ser = serial.Serial(self.serial_dev, self.serial_baud,
+                                             timeout=1)
+                    time.sleep(2.0)  # Wait MCU boot after DTR reset
+                    self.ser.reset_input_buffer()
                 if self.seri_send == 1:  # SEND Comand to MCU
                     command_to_send = self.cmd.encode()
                     # print(command_to_send)
                     self.ser.write(command_to_send)
                     self.seri_send = 0  # Reset Flag
-                if self.seri_paramth[0] == 0:
-                    s = str(self.my_readline())
-                    # print(s)
-                    if (s[0:4]=="b'<=") and (s[-7:-1]=="=>\\r\\n"):
-                        fields = s.split('=')
-                        fields.pop(-1)
-                        if len(fields) == len(self.seri_paramth):
-                            self.seri_paramth = fields
-                            self.seri_paramth[0] = 0 # Threath status OK
+                s = str(self.my_readline())
+                # print(s)
+                if (s[0:4]=="b'<=") and (s[-7:-1]=="=>\\r\\n"):
+                    fields = s[4:-7].split('=')  # Remove "b'<=" and "=>\r\n"
+                    if len(fields) == len(self.seri_paramth):
+                        self.seri_paramth = fields
+                        self.seri_paramth[0] = 0 # Threath status OK
             except Exception:
                 trace = traceback.format_exc()
                 jrT.fun_logexception(trace)
                 self.seri_paramth[0] = 1  # Threath status ERROR
+                if self.ser is not None:  # Force reopen on next loop
+                    try:
+                        self.ser.close()
+                    except Exception:
+                        pass
+                    self.ser = None
             self.seric_list.emit(self.seri_paramth)
             time.sleep(self.sampling_sericomth)
+        if self.ser is not None:
+            try:
+                self.ser.close()
+            except Exception:
+                pass
 
 # BARCODE READER thread
 class BarcodeR(QThread):
