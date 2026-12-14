@@ -73,14 +73,13 @@ class SeriComm(QThread):
             QThread.__init__(self,parent)
             self.sampling_sericomth = 0.1
             self.serial_dev = '/dev/ttyUSB0'
-            self.serial_baud = 9600  # 115200
-            # [0]stath, [1]BV_STAT, [2]LATITUD, [3]LONGITUD, [4]V_BATT, 
-            # [5]I_BATT, [6]Weight, [7]calL1, [8]rawL1, [9]calR1, 
-            # [10]rawR1, [11]calL2, [12]rawL2, [13]calR2, [14]rawR2,
-            # [15]TARE, [16]RTC, [17]Date, [18]Hour, [19]BME, [20]Temp, 
-            # [21]Humidity, [22]Pressure, [23]Altitud
-            self.seri_paramth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            self.serial_baud = 115200
+            # [0]STATUS, [1]LATITUD, [2]LONGITUD, [3]V_BATT, [4]I_BATT,
+            # [5]Weight, [6]calL1, [7]rawL1, [8]calR1, [9]TARE,
+            # [10]Date, [11]Hour, [12]RTC, [13]Temp, [14]Humidity,
+            # [15]Pressure, [16]Altitud, [17]INA260_FAIL, [18]BME280_FAIL,
+            # [19]HX711_FAIL
+            self.seri_paramth = [0] * 20
             self.cmd = 'T\r\n'
             self.seri_send = 0  # Set to 1 to Send cmd
             self.exit_sericomth = 0
@@ -110,40 +109,41 @@ class SeriComm(QThread):
         return bytes(line)
 
     def run(self):
-        try:
-            self.ser = serial.Serial(self.serial_dev, self.serial_baud)
-        except Exception:
-            trace = traceback.format_exc()
-            jrT.fun_logexception(trace)
-            self.seri_paramth[0] = 1
         while self.exit_sericomth == 0 :
-            fields = []
             try:
-                if os.path.exists(self.serial_dev):
-                    self.ser = serial.Serial(self.serial_dev, 
-                                        self.serial_baud, timeout=None)
-                else:
-                    self.seri_paramth[0] = 1  # Threath status ERROR
+                if self.ser is None or not self.ser.is_open:  # OPEN JUST ONCE
+                    self.ser = serial.Serial(self.serial_dev, self.serial_baud,
+                                             timeout=1)
+                    time.sleep(2.0)  # Wait MCU boot after DTR reset
+                    self.ser.reset_input_buffer()
                 if self.seri_send == 1:  # SEND Comand to MCU
                     command_to_send = self.cmd.encode()
                     # print(command_to_send)
                     self.ser.write(command_to_send)
                     self.seri_send = 0  # Reset Flag
-                if self.seri_paramth[0] == 0:
-                    s = str(self.my_readline())
-                    # print(s)
-                    if (s[0:4]=="b'<=") and (s[-7:-1]=="=>\\r\\n"):
-                        fields = s.split('=')
-                        fields.pop(-1)
-                        if len(fields) == len(self.seri_paramth):
-                            self.seri_paramth = fields
-                            self.seri_paramth[0] = 0 # Threath status OK
+                s = str(self.my_readline())
+                # print(s)
+                if (s[0:4]=="b'<=") and (s[-7:-1]=="=>\\r\\n"):
+                    fields = s[4:-7].split('=')  # Remove "b'<=" and "=>\r\n"
+                    if len(fields) == len(self.seri_paramth):
+                        self.seri_paramth = fields  # [0] = estado del PLC
             except Exception:
                 trace = traceback.format_exc()
                 jrT.fun_logexception(trace)
                 self.seri_paramth[0] = 1  # Threath status ERROR
+                if self.ser is not None:  # Force reopen on next loop
+                    try:
+                        self.ser.close()
+                    except Exception:
+                        pass
+                    self.ser = None
             self.seric_list.emit(self.seri_paramth)
             time.sleep(self.sampling_sericomth)
+        if self.ser is not None:
+            try:
+                self.ser.close()
+            except Exception:
+                pass
 
 # BARCODE READER thread
 class BarcodeR(QThread):
