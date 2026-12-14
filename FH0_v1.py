@@ -103,8 +103,9 @@ class seemon(QDialog):
         self.spinner_start()
         # _____________________________________________________________#
         self.ok_mcu = False  # Block Barcode reader until MCU Thread emit first
+        self.mcu_flags = (0, 0, 0)  # INA260, BME280, HX711 sensor failures
         self.mcu_block_flag = 0  # Block MCU update vars until full read is done
-        self.num_param_mcu = int(self.mcu_list[3])  # 17
+        self.num_param_mcu = int(self.mcu_list[3])  # 20
         self.mcu_vars = []
         # Serial Comm Thread with Micro Controller Unit
         if os.path.exists(self.mcu_list[1]):
@@ -1325,10 +1326,11 @@ class seemon(QDialog):
     # Function to Capture Bin's weight from Scales
     def capture_serial_param(self, mcu_params):
         """
-        [0]stath, [1]BV_STAT, [2]LATITUD, [3]LONGITUD, [4]V_BATT, 
-        [5]I_BATT, [6]Weight, [7]calL1, [8]rawL1, [9]calR1,
+        [0]STATUS, [1]LATITUD, [2]LONGITUD, [3]V_BATT, [4]I_BATT,
+        [5]Weight, [6]calL1, [7]rawL1, [8]calR1, [9]TARE,
         [10]Date, [11]Hour, [12]RTC, [13]Temp, [14]Humidity,
-        [15]Pressure, [16]Altitud
+        [15]Pressure, [16]Altitud, [17]INA260_FAIL, [18]BME280_FAIL,
+        [19]HX711_FAIL
         """
         if self.mcu_block_flag == 0:
             self.mcu_vars = mcu_params
@@ -1362,37 +1364,13 @@ class seemon(QDialog):
                                         "ERROR - Real Time Clock", 3)
                     self.flaGUI_error = 1
  
-            self.tare_flag = 0  # No TARE field in 17 fields frame
-            self.bv_stat = int(float(mcu_vars[1]))
-            """if self.tray_logicNC == 1:  # Inductive NC
-                if (self.bv_stat == 1):
-                    self.fun_b_set_onoff(self.b_induct, True)  # Update button/icon
-                    self.stat_bdv.setStyleSheet("background-color: red")
-                    self.stat_bdv.setText('ABIERTA')
-                    self.fun_dropBV()  # Check if wait DROP BV
-                    self.bv_stat_before = True
-                elif (self.bv_stat == 0):
-                    self.fun_b_set_onoff(self.b_induct, False)  # Update button/icon
-                    self.stat_bdv.setStyleSheet("background-color: white")
-                    self.stat_bdv.setText('CERRADA')
-                    self.bv_stat_before = False
-            elif self.tray_logicNC == 0:  # Inductive NO
-                if (self.bv_stat == 1):
-                    self.fun_b_set_onoff(self.b_induct, False)  # Update button/icon
-                    self.stat_bdv.setStyleSheet("background-color: white")
-                    self.stat_bdv.setText('CERRADA')
-                    self.bv_stat_before = False
-                elif (self.bv_stat == 0):
-                    self.fun_b_set_onoff(self.b_induct, True)  # Update button/icon
-                    self.stat_bdv.setStyleSheet("background-color: red")
-                    self.stat_bdv.setText('ABIERTA')
-                    self.fun_dropBV()  # Check if wait DROP BV
-                    self.bv_stat_before = True"""
-            value = round((float(mcu_vars[6])/1000), 2)  #  grs TO Kg
+            self.tare_flag = int(float(mcu_vars[9]))
+
+            value = round((float(mcu_vars[5])/1000), 2)  #  grs TO Kg
             self.tray_weight = max(value, 0.0)  #  Kgs always positive
             self.box_cur_peso.setText(str(self.tray_weight))  # Update Tray Weight
             self.box_cur_peso2.setText(str(self.tray_weight))  #
-            if float(mcu_vars[6]) == 0.0:
+            if float(mcu_vars[5]) == 0.0:
                 self.fun_b_set_onoff(self.b_tare_tray_1,False)  # Reset Button Tare from BIN
                 self.b_tare_tray_1.setText(self.langGUI['#BIN'][16])
                 self.fun_b_set_onoff(self.bc_tare_tray_2, False)  # Button Tare from SETUP
@@ -1414,7 +1392,7 @@ class seemon(QDialog):
             self.tmem_ssd.setText(str(memstatus[1][0]))
             self.fmem_ssd.setText(str(memstatus[1][2]))
 
-            charge = jrT.fun_battVtoPerc(float(mcu_vars[4]))
+            charge = jrT.fun_battVtoPerc(float(mcu_vars[3]))
             self.batt.setValue(charge)  # Update Battery Displays
             self.batt_2.setValue(charge)  #
             self.batt_3.setValue(charge)  #
@@ -1422,22 +1400,27 @@ class seemon(QDialog):
             self.batt_5.setValue(charge)  #
             self.batt_6.setValue(charge)  #
 
-            self.gps_lat.setText(mcu_vars[2])
-            self.gps_lon.setText(mcu_vars[3])
-            self.voltag.setText(mcu_vars[4])
-            self.amper.setText(mcu_vars[5])
+            self.gps_lat.setText(mcu_vars[1])
+            self.gps_lon.setText(mcu_vars[2])
+            self.voltag.setText(mcu_vars[3])
+            self.amper.setText(mcu_vars[4])
             if self.mainTab.currentIndex() != 4:  # Update only hide tab
-                self.sb_L1pcal.setValue(float(mcu_vars[7]))
-                self.sb_R1pcal.setValue(float(mcu_vars[9]))
-            self.lcon_rawL1.setText(mcu_vars[8])
-            self.lcon_rawR1.setText('0')  # Not in 17 fields frame
-            self.lcon_rawL2.setText('0')  # Not in 17 fields frame
-            self.lcon_rawR2.setText('0')  # Not in 17 fields frame
+                self.sb_L1pcal.setValue(float(mcu_vars[6]))
+                self.sb_R1pcal.setValue(float(mcu_vars[8]))
+            self.lcon_rawL1.setText(mcu_vars[7])
+            self.lcon_rawR1.setText('0')  # Right 1 Load Cell not used
+            self.lcon_rawL2.setText('0')  # Left 2 Load Cell not used
+            self.lcon_rawR2.setText('0')  # Right 2 Load Cell not used
             self.ext_temp.setText(mcu_vars[13])
             self.ext_hum.setText(str(abs(float(mcu_vars[14]))))
             self.ext_press.setText(mcu_vars[15])
             altitud = min(abs(float(mcu_vars[16])),9999.99)
             self.ext_alt.setText(str(altitud))
+            flags = (int(float(mcu_vars[17])), int(float(mcu_vars[18])),
+                     int(float(mcu_vars[19])))
+            if flags != self.mcu_flags:  # Log only on change
+                self.mcu_flags = flags
+                print("SENSOR FAIL INA260=%d BME280=%d HX711=%d" % flags)
             self.ok_mcu = True
         elif((int(float(mcu_vars[0])) == 1) and (self.flaGUI_error == 0)):  # MCU Failure
             jrT.fun_popMessage('CRITICAL FAILURE', "ERROR - PLC", 3)
