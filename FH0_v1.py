@@ -214,6 +214,10 @@ class seemon(QDialog):
             self.bv_stat_before = True  # BV Status before Flag to block fun_dropBV
             # PRINTER GLOBAL VARIABLES
             self.slice_bcode = int(self.printer_list[12])
+            # Cola CUPS (indice 13, opcional): si falta, se usa la predeterminada
+            self.pri_queue = ''
+            if len(self.printer_list) > 13:
+                self.pri_queue = str(self.printer_list[13]).strip()
             self.pri_code = ''  # [0:slice_bcode] sha256 code
             self.pri_datas = []
             self.pri_img_W = int(self.printer_list[0])  # Ticket Width
@@ -901,6 +905,10 @@ class seemon(QDialog):
                                                    self.pri_img_H, self.pri_margin_W, self.pri_gap_col_W,
                                                    self.pri_gap_H, self.pri_fontype, self.pri_fntsize,
                                                    self.pri_headf, self.pri_footf, self.pri_outputf)
+                if time_ticket != 0:  # El ticket no se pudo generar
+                    jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1],
+                                       self.langGUI['#QMESSAGE'][46], 2)
+                    return
                 self.pri_tickets = sorted(glob.glob(self.pri_folder + '*.png'))  # Update ticket array
                 self.pri_index = (len(self.pri_tickets) - 1)  # Update spinbox range
                 self.sboxPrintIndex.setMaximum(self.pri_index)  #
@@ -927,7 +935,10 @@ class seemon(QDialog):
         opt = jrT.fun_popQuestion(self.langGUI['#QMESSAGE'][31], self.langGUI['#QMESSAGE'][39],
                                   self.langGUI['#QMESSAGE'][6], self.langGUI['#QMESSAGE'][7])
         if opt == 0:
-            jrT.fun_print(self.pri_current_ticket, 1, 'f')  # Print just one copy
+            if jrT.fun_print(self.pri_current_ticket, 1, 'f',
+                             queue=self.pri_queue) != 0:  # Print one copy
+                jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1],
+                                   self.langGUI['#QMESSAGE'][21], 2)
 
     # ===================        CALIBERS TAB 3
     def fun_apl_calcat(self):  # Apply new caliber and/or quality
@@ -1236,10 +1247,12 @@ class seemon(QDialog):
             if jrT.fun_code128_barcode(self.textdni.text(), 
                                 self.textp_list[9]) == 0:  # Code DNI
                 # MAKE TICKET DNI
-                if jrT.fun_print(self.textp_list[9], 1,'f') == 0:  # Print DNI barcode
+                if jrT.fun_print(self.textp_list[9], 1, 'f',
+                                 queue=self.pri_queue) == 0:  # Print DNI barcode
                     nam_sur = res[0][1] + ' ' +res[0][2]  # Name Surname
                     time.sleep(0.1)  # Avoid missing text
-                    jrT.fun_print(nam_sur, 1,'t')  # Print Text Name Surname
+                    jrT.fun_print(nam_sur, 1, 't',
+                                  queue=self.pri_queue)  # Print Text Name Surname
                     jrT.fun_popMessage(self.langGUI['#QMESSAGE'][11],
                                        self.langGUI['#QMESSAGE'][20],1)
                     # Delete [AUXDNI.png]
@@ -1806,7 +1819,10 @@ class seemon(QDialog):
             else:
                 # Make and Print tickets
                 self.fun_end_ticket_bin()
-                jrT.fun_print(self.pri_current_ticket, self.pri_num_tickets, 'f')
+                if jrT.fun_print(self.pri_current_ticket, self.pri_num_tickets, 'f',
+                                 queue=self.pri_queue) != 0:
+                    jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1],
+                                       self.langGUI['#QMESSAGE'][21], 2)
                 self.new_bin = True
                 jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1], self.langGUI['#QMESSAGE'][37]+' '+str(self.pri_num_tickets)+' tickets',1)
 
