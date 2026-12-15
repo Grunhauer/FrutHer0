@@ -17,6 +17,8 @@ from datetime import datetime
 import time
 import traceback
 import glob
+import shutil
+import tempfile
 import subprocess  # Check Output Comand line
 import itertools
 import random  # See also secret library
@@ -333,75 +335,210 @@ def fun_codify_sha256(data):
 # **********************************************************************
 #                  PRINTER, TICKETS AND BARCODES
 # **********************************************************************
-# Function to draw code128 barcode image
-def fun_code128_barcode(data, img_name):
+# Ancho nativo de una impresora de 58 mm a 203 ppp: 48 mm utiles de impresion
+# equivalen a 384 puntos. Un ticket de 384 px de ancho se imprime 1:1, sin
+# remuestreo; cualquier otro ancho lo reescala el filtro y pierde nitidez.
+TICKET_NATIVE_W = 384
+
+
+# Function to resolve a font file with fallbacks
+def fun_resolve_font(fontype, fontsize):
+    candidates = []
+    if fontype:
+        candidates.append(fontype)
+        base = os.path.basename(str(fontype))
+        candidates.append(base)
+        candidates.append(os.path.join('/usr/share/fonts/truetype/liberation', base))
+        candidates.append(os.path.join('/usr/share/fonts/truetype/dejavu', base))
+        candidates.append(os.path.join('/usr/share/fonts/truetype/freefont', base))
+    for candidate in candidates:
+        try:
+            return ImageFont.truetype(candidate, fontsize)
+        except (OSError, IOError):
+            continue
+    # Ultimo recurso: fuente interna de Pillow, siempre disponible
+    return ImageFont.load_default()
+
+
+# Function to shorten a text so that it fits a given width
+def fun_fit_text(draw, text, fnt, max_width):
+    text = '' if text is None else str(text)
     try:
-        code128.image(data).save(img_name)
+        if draw.textlength(text, font=fnt) <= max_width:
+            return text
+        ellipsis = '...'
+        while text and draw.textlength(text + ellipsis, font=fnt) > max_width:
+            text = text[:-1]
+        return text + ellipsis
+    except Exception:
+        return text
+
+
+# Function to paste an image honouring its alpha channel
+def fun_paste_alpha(base, overlay, position):
+    overlay = overlay.convert('RGBA')
+    base.paste(overlay, position, overlay)
+
+
+# Function to draw code128 barcode image
+def fun_code128_barcode(data, img_name, quiet_zone=10):
+    try:
+        barcode = code128.image(str(data)).convert('L')
+        # Zona de silencio blanca: sin ella muchos lectores no decodifican
+        width, height = barcode.size
+        canvas = Image.new('L', (width + 2 * quiet_zone, height + 2 * quiet_zone), 255)
+        canvas.paste(barcode, (quiet_zone, quiet_zone))
+        folder = os.path.dirname(img_name)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        canvas.save(img_name)
         return 0
-    except:
+    except Exception:
+        fun_logexception(traceback.format_exc())
         return -1
 
 
 # Function to make tickets
 def fun_make_tickets(fields, datas, img_W, img_H, margin_W, gap_colum_W, gap_H,
                      fontype, fontsize, head_file, foot_file, output_file):
+    tmp_dir = None
+    try:
+        fields = list(fields)
+        datas = list(datas)
+        if len(fields) != len(datas):
+            raise ValueError('fields y datas tienen distinta longitud: %d != %d'
+                             % (len(fields), len(datas)))
 
-    headIm = Image.open(head_file)  # Open head_file: LOGO
-    headw, headh = headIm.size
-    ratioh = min(img_W/headw, img_H/headh)
-    head2 = headIm.copy()
-    head = head2.resize((int(headw * ratioh), int(headh * ratioh)))
-    head.save('resized_head.png')
-    headw, headh = head.size
-    # Make body :a blank image for the text, initialized to transparent text color
-    body = Image.new('RGBA', (img_W, img_H), (255,255,255,0))
-    fnt = ImageFont.truetype(fontype, fontsize)  # set the font
-    d = ImageDraw.Draw(body)  # get a drawing context
-    # draw text, full opacity = (0,0,0,255); half opacity=(0,0,0,180)
-    aux_gap_H = gap_H + headh
-    marg_W_data = margin_W + gap_colum_W
-    for indx, field in enumerate(fields):  # enumerate generate indx
-        d.text((margin_W, aux_gap_H), field, font = fnt, fill=(0, 0, 0, 255))
-        d.text((marg_W_data, aux_gap_H), datas[indx], font = fnt, fill=(0, 0, 0, 255))
-        aux_gap_H = aux_gap_H + gap_H
-    body.save('aux_ticket.png')
-    ticket = Image.open('aux_ticket.png')  # Save body text with all datas
-    # Open Foot file : BARCODE
-    footIm = Image.open(foot_file)
-    footw, footh = footIm.size
-    ratiof = min(img_W/footw, img_H/footh)
-    foot2 = footIm.copy()
-    foot = foot2.resize((int(footw * ratiof), int(footh * ratiof)))
-    foot.save('resized_foot.png')
-    footw, footh = foot.size
-    ticket.paste(head, (0, 0))
-    ticket.paste(foot, (0, (img_H-footh)))
-    ticket.save(output_file)
-    imagef = ['resized_head.png', 'aux_ticket.png', foot_file, 'resized_foot.png']
-    fun_delete(imagef)  # Delete auxiliary image files
-    return 0
+        img_W = int(img_W)
+        img_H = int(img_H)
+        margin_W = int(margin_W)
+        gap_colum_W = int(gap_colum_W)
+        gap_H = int(gap_H)
+        fontsize = int(fontsize)
+
+        # Los ficheros auxiliares van a un directorio temporal propio, no al
+        # directorio de trabajo: dos instancias no pueden pisarse entre si.
+        tmp_dir = tempfile.mkdtemp(prefix='fh0_ticket_')
+
+        # Fondo blanco opaco: un fondo transparente se imprime en negro o
+        # produce basura al pasar por el filtro del controlador.
+        ticket = Image.new('RGB', (img_W, img_H), (255, 255, 255))
+
+        # Cabecera: logotipo escalado al ancho del ticket
+        head_height = 0
+        if head_file and os.path.isfile(head_file):
+            head = Image.open(head_file).convert('RGBA')
+            headw, headh = head.size
+            ratio = min(img_W / float(headw), img_H / float(headh))
+            head = head.resize((max(1, int(headw * ratio)),
+                                max(1, int(headh * ratio))), Image.LANCZOS)
+            headw, headh = head.size
+            fun_paste_alpha(ticket, head, ((img_W - headw) // 2, 0))
+            head_height = headh
+
+        # Cuerpo: pares campo/valor
+        draw = ImageDraw.Draw(ticket)
+        fnt = fun_resolve_font(fontype, fontsize)
+        col_data = margin_W + gap_colum_W
+        max_field_w = max(1, gap_colum_W - margin_W)
+        max_data_w = max(1, img_W - col_data - margin_W)
+        y = head_height + gap_H
+        for field, data in zip(fields, datas):
+            if y + fontsize > img_H:
+                break  # No se sale del ticket
+            draw.text((margin_W, y),
+                      fun_fit_text(draw, field, fnt, max_field_w),
+                      font=fnt, fill=(0, 0, 0))
+            draw.text((col_data, y),
+                      fun_fit_text(draw, data, fnt, max_data_w),
+                      font=fnt, fill=(0, 0, 0))
+            y += gap_H
+
+        # Pie: codigo de barras centrado en la base
+        if foot_file and os.path.isfile(foot_file):
+            foot = Image.open(foot_file).convert('RGBA')
+            footw, footh = foot.size
+            ratio = min(img_W / float(footw), img_H / float(footh))
+            foot = foot.resize((max(1, int(footw * ratio)),
+                                max(1, int(footh * ratio))), Image.LANCZOS)
+            footw, footh = foot.size
+            fun_paste_alpha(ticket, foot, ((img_W - footw) // 2, img_H - footh))
+
+        folder = os.path.dirname(output_file)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        ticket.save(output_file, format='PNG')
+        return 0
+    except Exception:
+        fun_logexception(traceback.format_exc())
+        return -1
+    finally:
+        if tmp_dir and os.path.isdir(tmp_dir):
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
 
 # Function to print barcode image
-def fun_print(filetext, num_cop, option):  # 'f':file or 't':text
-    # CUPS COMMANDS: (https://www.cups.org/doc/options.html)
-    if option == 't':
-        command = 'echo "' + filetext + '" | lp -n ' + str(num_cop)
-    elif option == 'f':
-        command = 'lp -n ' + str(num_cop) + ' -o fit-to-page '+ filetext
+def fun_print(filetext, num_cop, option, queue=None, raw=False, timeout=20):
+    """Envia un trabajo a CUPS. option: 'f' fichero, 't' texto.
+
+    Devuelve 0 si el trabajo se encolo y -1 en cualquier otro caso. El codigo
+    de salida de lp se comprueba de verdad: os.system no lanza excepcion y
+    devolver siempre 0 ocultaba los fallos de impresion.
+    """
     try:
-        os.system(command)
-        return 0
-    except:
+        num_cop = int(num_cop)
+    except (TypeError, ValueError):
         return -1
+    if num_cop < 1:
+        num_cop = 1
+
+    lp = shutil.which('lp')
+    if lp is None:
+        fun_logexception('No se encontro la orden lp (paquete cups-bsd)')
+        return -1
+
+    command = [lp, '-n', str(num_cop)]
+    if queue:
+        command += ['-d', str(queue)]
+
+    if option == 'f':
+        if not os.path.isfile(filetext):
+            fun_logexception('No existe el fichero a imprimir: %s' % filetext)
+            return -1
+        command += ['-o', 'fit-to-page', filetext]
+        payload = None
+    elif option == 't':
+        if raw:
+            command += ['-o', 'raw']
+        payload = (str(filetext) + '\n').encode('utf-8')
+    else:
+        return -1
+
+    try:
+        result = subprocess.run(command, input=payload, capture_output=True,
+                                timeout=timeout, check=False)
+    except (subprocess.TimeoutExpired, OSError):
+        fun_logexception(traceback.format_exc())
+        return -1
+
+    if result.returncode != 0:
+        detail = result.stderr.decode('utf-8', 'replace').strip()
+        fun_logexception('lp fallo (%d): %s' % (result.returncode, detail))
+        return -1
+    return 0
+
 
 # Function to erase files or directories (would use '*')
 def fun_delete(filenames):
     try:
-        for file in filenames:
-            command = 'rm -r ' + file
-            os.system(command)
+        for filename in filenames:
+            if os.path.isdir(filename):
+                shutil.rmtree(filename, ignore_errors=True)
+            elif os.path.exists(filename):
+                os.remove(filename)
         return 0
-    except:
+    except Exception:
+        fun_logexception(traceback.format_exc())
         return -1
 
 # **********************************************************************
