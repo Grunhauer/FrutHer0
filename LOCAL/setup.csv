@@ -1,6 +1,6 @@
 #ID,#PARAMETER,#VAL_PARAM,#TEXT_PARAM,#CAM_PARAM,#PRINTER_PARAM,#SERIAL_COM
-0,LangDefault,SP,LimoNETor by NetFruit,0,384,0.1
-1,WindowPara1,150,GHMI/icons/NetFruit_final.png,1920,750,/dev/ttyACM0
+0,LangDefault,SP,FrutHero by Grunhauer,0,384,0.1
+1,WindowPara1,150,GHMI/icons/FrutHero_Title.png,1920,750,/dev/ttyACM0
 2,WindowPara2,50,GHMI/icons/Kaeto.jpg,1080,10,115200
 3,WindowPara3,1024,GHMI/icons/led-square-green-on.png,725,165,20
 4,WindowPara4,574,GHMI/icons/led-square-red-on.png,1010.1,35,
@@ -12,7 +12,7 @@
 10,MinKgBin,390,FOTOS/,0,TICKETS/,
 11,MaxKgBin,450,GHMI/icons/power.png,0,1,
 12,N_Field,666,GHMI/icons/keyboard.png,0,10,
-13,N_Orchard,666,,OFF,ZJ58,
+13,N_Orchard,666,,OFF,ZJ-58,
 14,N_Sector,20,,LOCAL/CAM_SETUP/camMatrix.npy,,
 15,N_Ridge,30,,LOCAL/CAM_SETUP/dist.npy,,
 16,L1,232.85,,15,,
