@@ -5,7 +5,7 @@
 3,WindowPara3,1024,GHMI/icons/led-square-green-on.png,725,165,20
 4,WindowPara4,574,GHMI/icons/led-square-red-on.png,1010.1,35,
 5,DBLocal,DB_FH,GHMI/icons/led-green-on.png,1010.1,LiberationSans-Bold.ttf,
-6,BarcodEve,YuRiot Barcode Scanner Keyboard,GHMI/icons/led-red-on.png,155,28,
+6,BarcodEve,USB Adapter USB Device,GHMI/icons/led-red-on.png,155,28,
 7,Local_IP,192.168.1.216,GHMI/icons/lemon.png,292,GHMI/icons/FrutHero_Title.png,
 8,AUX,666,AUX,0,LOCAL/codebin16.png,
 9,AUX,666,AUXDNI.png,0,LOCAL/TckBin.png,
