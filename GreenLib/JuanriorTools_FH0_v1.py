@@ -478,12 +478,20 @@ def fun_make_tickets(fields, datas, img_W, img_H, margin_W, gap_colum_W, gap_H,
 
 
 # Function to print barcode image
-def fun_print(filetext, num_cop, option, queue=None, raw=False, timeout=20):
+def fun_print(filetext, num_cop, option, queue=None, raw=False, timeout=20,
+              media=None):
     """Envia un trabajo a CUPS. option: 'f' fichero, 't' texto.
 
     Devuelve 0 si el trabajo se encolo y -1 en cualquier otro caso. El codigo
     de salida de lp se comprueba de verdad: os.system no lanza excepcion y
     devolver siempre 0 ocultaba los fallos de impresion.
+
+    Los ficheros se imprimen a tamano natural (ppi=203, 1 px = 1 punto) y en
+    vertical forzada. Con 'fit-to-page' el filtro imagetoraster de CUPS
+    auto-rota la imagen cuando es mas ancha que alta y reescribe el ancho de
+    pagina al largo del papel: el codigo de barras salia girado y recortado
+    8 mm por lado, y el lector no lo decodificaba. media fija la pagina al
+    alto real del ticket para que no se recorte.
     """
     try:
         num_cop = int(num_cop)
@@ -505,7 +513,10 @@ def fun_print(filetext, num_cop, option, queue=None, raw=False, timeout=20):
         if not os.path.isfile(filetext):
             fun_logexception('No existe el fichero a imprimir: %s' % filetext)
             return -1
-        command += ['-o', 'fit-to-page', filetext]
+        command += ['-o', 'orientation-requested=3', '-o', 'ppi=203']
+        if media:
+            command += ['-o', 'media=' + str(media)]
+        command += [filetext]
         payload = None
     elif option == 't':
         if raw:

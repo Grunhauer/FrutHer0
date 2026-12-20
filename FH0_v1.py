@@ -942,7 +942,8 @@ class seemon(QDialog):
                                   self.langGUI['#QMESSAGE'][6], self.langGUI['#QMESSAGE'][7])
         if opt == 0:
             if jrT.fun_print(self.pri_current_ticket, 1, 'f',
-                             queue=self.pri_queue) != 0:  # Print one copy
+                             queue=self.pri_queue,
+                             media='X48MMY297MM') != 0:  # Print one copy
                 jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1],
                                    self.langGUI['#QMESSAGE'][21], 2)
 
@@ -1254,7 +1255,8 @@ class seemon(QDialog):
                                 self.textp_list[9]) == 0:  # Code DNI
                 # MAKE TICKET DNI
                 if jrT.fun_print(self.textp_list[9], 1, 'f',
-                                 queue=self.pri_queue) == 0:  # Print DNI barcode
+                                 queue=self.pri_queue,
+                                 media='X48MMY64MM') == 0:  # Print DNI barcode
                     nam_sur = res[0][1] + ' ' +res[0][2]  # Name Surname
                     time.sleep(0.1)  # Avoid missing text
                     jrT.fun_print(nam_sur, 1, 't',
@@ -1826,7 +1828,8 @@ class seemon(QDialog):
                 # Make and Print tickets
                 self.fun_end_ticket_bin()
                 if jrT.fun_print(self.pri_current_ticket, self.pri_num_tickets, 'f',
-                                 queue=self.pri_queue) != 0:
+                                 queue=self.pri_queue,
+                                 media='X48MMY297MM') != 0:
                     jrT.fun_popMessage(self.langGUI['#QMESSAGE'][1],
                                        self.langGUI['#QMESSAGE'][21], 2)
                 self.new_bin = True
