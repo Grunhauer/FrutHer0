@@ -252,8 +252,8 @@ class seemon(QDialog):
             # -----------------------GPIO rele channels-----------------------------#
             # mode = GPIO.getmode()
             GPIO.setmode(GPIO.BCM)
-            self.rly_stat = [[19, False, self.button_ch01], [26, False, self.button_ch02],
-                             [20, False, self.button_ch03], [21, False, self.button_ch04]]
+            self.rly_stat = [[20, False, self.button_ch01], [19, False, self.button_ch02],
+                             [26, False, self.button_ch03], [21, False, self.button_ch04]]
             GPIO.cleanup()  # INVERSE LOGIC => TRUE = OFF // FALSE = ON
             GPIO.setup(self.rly_stat[0][0], GPIO.OUT, initial=GPIO.HIGH)
             GPIO.setup(self.rly_stat[1][0], GPIO.OUT, initial=GPIO.HIGH)
