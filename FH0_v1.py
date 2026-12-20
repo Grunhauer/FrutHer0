@@ -82,15 +82,8 @@ class seemon(QDialog):
                 self.mcu_list = []
                 for value in self.df['#SERIAL_COM'].dropna():
                     self.mcu_list.append(value)
-                aux_list = []
-                self.field_list = []
-                for field in self.df['#FIELD'].dropna():
-                    aux_list.append(field)
-                    for orchard in self.df['#' + aux_list[0]].dropna():
-                        aux_list.append(orchard)
-                    # Field_list=[Name0, Orch1, Orch2],[Name1, Orch1]
-                    self.field_list.append(aux_list)  
-                    aux_list = []
+                self.field_list = []  # [Field_name, Orchard1, Orchard2, ...] from FIELDS table
+                self.field_limits = (0, 0)  # MAX(SECTOR), MAX(RIDGE) from FIELDS table
             except Exception:
                 self.flag_exec = 1
                 trace = traceback.format_exc()
@@ -166,6 +159,19 @@ class seemon(QDialog):
             self.db_local = self.confg_list[5]  # DB_LOCAL name
             nwDB.fun_set_db_conn(self.confg_list[24], self.confg_list[25])  # DB host and user
             self.db_password = str(self.confg_list[26])  # DB_LOCAL password (setup.csv, row DBPass)
+            # FIELDS table (FIELD_NAME, ORCHARD, SECTOR, RIDGE) replaces setup.csv #FIELD columns
+            fields_db = nwDB.fun_get_fields(self.db_local, self.db_password)
+            limits_db = nwDB.fun_get_fields_limits(self.db_local, self.db_password)
+            if ((fields_db == -1) or (fields_db == []) or (limits_db == -1) or (limits_db == [])):
+                self.flag_exec = 1
+                jrT.fun_popMessage('CRITICAL FAILURE', "Unable to read 'FIELDS' table", 3)
+            else:
+                for field_name, orchard in fields_db:
+                    # Field_list=[Name0, Orch1, Orch2],[Name1, Orch1]
+                    if ((self.field_list == []) or (self.field_list[-1][0] != field_name)):
+                        self.field_list.append([field_name])
+                    self.field_list[-1].append(orchard)
+                self.field_limits = (int(limits_db[0][0]), int(limits_db[0][1]))
             # BARCODE GLOBAL VARS
             self.barcodevent = self.confg_list[6]  # id Barcode Event
             self.barcode = ''
@@ -286,13 +292,13 @@ class seemon(QDialog):
             self.sboxMaxKg.setValue(self.bin_max_w)
             self.sboxField.setMaximum(len(self.field_list)-1) # Max Field index value
             self.sboxField.setMinimum(0) # Min Field index value
-            self.sboxField.setValue(0)  # Set to First Field from csv list
+            self.sboxField.setValue(0)  # Set to First Field from FIELDS table
             self.sboxOrchard.setMaximum(len(self.field_list[0])-1) # Max Orchard index value
             self.sboxOrchard.setMinimum(1) # Min Orchard index value
             self.sboxOrchard.setValue(1)  # Field_list=[Name0, Orch1, Orch2],[Name1, Orch1]
             self.fun_updateFOtext() # Init Campo & Huerto text fields
-            self.sboxSector.setMaximum(int(self.confg_list[14]))  # Max value Sector
-            self.sboxRidge.setMaximum(int(self.confg_list[15]))  # Max value Ridge
+            self.sboxSector.setMaximum(self.field_limits[0])  # Max value Sector (FIELDS)
+            self.sboxRidge.setMaximum(self.field_limits[1])  # Max value Ridge (FIELDS)
             self.b_apLBinParam.hide()  # Hide button until some value need it
             self.b_apLDateTime.hide()  # Hide button until Date/Time change
             self.box_cur_peso2.setText(str(self.tray_weight))  #  Update tray weight

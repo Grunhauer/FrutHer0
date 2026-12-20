@@ -1,2 +1,4 @@
 __pycache__/
 .abacusai/
+Xception_Log.txt
+GreenLib/__pycache__/*

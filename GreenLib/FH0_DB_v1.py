@@ -156,4 +156,18 @@ def fun_reg_machine_log(data, scheme, pdb_local):
     return _write(scheme, pdb_local, sql, data[0:12],
                   'GUARDAR BD: Fallo en tabla MACHINE_LOG.')
 
+#-------------------------------------------------------------------------------#
+#                METHODS FOR FIELDS                                             #
+#-------------------------------------------------------------------------------#
+def fun_get_fields(scheme, pdb_local):  # GET FIELDS LIST (FIELD_NAME, ORCHARD)
+    return _select(scheme, pdb_local,
+                   'SELECT FIELD_NAME, ORCHARD FROM ' + scheme + '.FIELDS ORDER BY FIELD_NAME, ORCHARD;',
+                   None, 'CONSULTA BD: Fallo consulta get_fields en FIELDS.')
+
+
+def fun_get_fields_limits(scheme, pdb_local):  # GET MAX SECTOR AND MAX RIDGE FROM FIELDS
+    return _select(scheme, pdb_local,
+                   'SELECT MAX(SECTOR), MAX(RIDGE) FROM ' + scheme + '.FIELDS;',
+                   None, 'CONSULTA BD: Fallo consulta get_fields_limits en FIELDS.')
+
 #EOF
